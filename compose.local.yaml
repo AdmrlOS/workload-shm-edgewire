@@ -1,0 +1,9 @@
+# Use only with Docker Compose on a developer workstation.
+# The Admiral configuration leaves the console on container loopback.
+services:
+  console:
+    environment:
+      BIND: "0.0.0.0"
+      CELL_LOCAL: "1"
+    ports:
+      - "127.0.0.1:18080:8080"

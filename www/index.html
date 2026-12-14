@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vision cell · Admiral</title>
+<link rel="icon" href="admiral-icon.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="arm-gl.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <img src="admiral-logo-ink.svg" alt="Admiral" width="128">
+  <span class="sep"></span><span class="eyebrow">EdgeWire</span>
+  <div class="spacer"></div><span id="arch" class="mono"></span>
+  <span class="status" id="link" role="status">Connecting</span>
+</div></header>
+<main class="wrap">
+  <div class="title">
+    <div><h1>Vision cell<span>.</span></h1><p>Pick and place with shared memory</p></div>
+    <div class="actions">
+      <button id="new">New target</button>
+      <button class="primary" id="pick"><i class="play"></i><span>Run pick</span></button>
+      <button class="stop" id="stop"><i></i><span>Stop</span></button>
+    </div>
+  </div>
+  <section class="views" aria-label="Live simulation">
+    <div class="robot view">
+      <canvas id="arm" aria-label="Simulated robot arm. Drag to orbit."></canvas>
+      <div class="viewhead"><span class="eyebrow">Arm simulator</span><button id="reset">Reset scene</button></div>
+      <button id="orbit" title="Restore camera angle" aria-label="Restore camera angle">⟲</button>
+      <p id="fallback" hidden>WebGL unavailable. The overhead view still shows the gripper and target.</p>
+      <div class="phase"><div><h2 id="phase">Connecting</h2><p id="message" aria-live="polite">Waiting for device feedback.</p></div>
+        <button id="manual" aria-expanded="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h11m4 0h3M3 12h3m4 0h11M3 18h10m4 0h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></svg> Jog arm</button>
+      </div>
+      <div id="jog" hidden>
+        <div class="row"><strong>Hold to move</strong><button id="close" aria-label="Close manual controls">×</button></div>
+        <div id="joints"></div><button id="home">Return home</button>
+      </div>
+    </div>
+    <div class="camera view">
+      <div class="viewhead"><span class="eyebrow">Overhead camera</span><span class="mono">1280 × 720 &nbsp; GRAY8</span></div>
+      <div class="feed"><canvas id="frame" width="1280" height="720" aria-label="Sampled grayscale camera image with detector overlay"></canvas>
+        <span id="frozen" hidden>Waiting for detection</span></div>
+      <div class="capture"><span class="mono" id="frameid">Frame —</span><span id="coord" class="mono"></span></div>
+    </div>
+  </section>
+  <section aria-labelledby="pipeline">
+    <div class="subtitle"><h2 id="pipeline">Shared memory</h2>
+      <span id="verified" class="status">Checking</span><div class="spacer"></div>
+      <button id="pause">Pause detector for 3s</button><button id="inspect" aria-expanded="false">Inspect IPC <span>↓</span></button>
+    </div>
+    <div class="metrics">
+      <article><h3>Camera</h3><div><strong id="fps">—</strong> fps</div><p id="bw">Raw frames</p></article>
+      <article><h3>Detector</h3><div><strong id="delay">—</strong> ms <small>p95</small></div><p>Publish to detection</p></article>
+      <article><h3>Motion</h3><div><strong id="hz">—</strong> Hz</div><p id="locked">Waiting for target</p></article>
+      <article><h3>Console</h3><div><strong id="verifiedCount">—</strong> verified</div><p id="errors">Frame checksums</p></article>
+    </div>
+    <div class="rail"><span class="mono" id="path">/dev/shm</span><span class="mono" id="size"></span></div>
+    <section id="details" hidden>
+      <div class="row"><h3>Frame integrity</h3><button id="save">Save sample ↓</button></div>
+      <p id="evidence"></p>
+      <div class="checks"><span>Camera <b id="c1"></b></span><span>Detector <b id="c2"></b></span><span>Console <b id="c3"></b></span></div>
+      <p id="proof"></p>
+      <div class="table"><table><thead><tr><th>Service</th><th>IPC mode</th><th>IPC namespace</th><th>Device and inode</th><th>Mount namespace</th></tr></thead><tbody id="roles"></tbody></table></div>
+      <p id="stats"></p><p>Only the console accepts remote traffic. The camera generates pixels on the device. The detector finds the bright marker in those pixels and the motion service uses its coordinates. Browser previews are sampled and PNG-encoded.</p>
+    </section>
+  </section>
+  <footer><span>Simulated camera and robot</span><span>EdgeWire &nbsp; / &nbsp; cell &nbsp; / &nbsp; TCP 8080</span></footer>
+</main>
+</body></html>

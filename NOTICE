@@ -1,0 +1,8 @@
+Shared memory vision cell for Admiral
+Copyright 2026 Admiral Operations Pty Ltd
+
+The simulator, controller and WebGL scene are adapted from Admiral's
+workload-dora-edgewire (and its ROS 2, Copper and Cerulion predecessors),
+licensed under Apache-2.0. See LICENSE. No Dora runtime is included.
+The Admiral assets identify Admiral products. Archivo and IBM Plex Mono
+retain their SIL Open Font Licenses in licenses/.

@@ -1,0 +1,16 @@
+*
+!Dockerfile
+!bus.py
+!run.py
+!vision.py
+!console.py
+!model.py
+!motion.py
+!physics.py
+!www/
+!www/**
+!licenses/
+!licenses/**
+!LICENSE
+!NOTICE
+**/.DS_Store

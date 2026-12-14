@@ -1,0 +1,100 @@
+{
+  "name": "Vision Cell - Shared Memory",
+  "tags": [
+    "vision",
+    "simulation",
+    "edgewire",
+    "shared-memory"
+  ],
+  "description": "Four services share camera frames and drive a simulated arm. The console declares the cell EdgeWire target.",
+  "spec": {
+    "version": 2,
+    "desiredState": "RUNNING",
+    "network": {
+      "mode": "bridge"
+    },
+    "options": {
+      "isolateDevices": true
+    },
+    "services": {
+      "camera": {
+        "image": "ghcr.io/admrlos/workload-shm-edgewire:latest",
+        "user": "10001:10001",
+        "restart": "always",
+        "args": [
+          "/usr/local/bin/python3",
+          "-Bu",
+          "/opt/cell/run.py",
+          "camera"
+        ],
+        "processDefaults": "image",
+        "ipc": "shareable",
+        "shmSize": "64Mi"
+      },
+      "detector": {
+        "image": "ghcr.io/admrlos/workload-shm-edgewire:latest",
+        "user": "10001:10001",
+        "restart": "always",
+        "args": [
+          "/usr/local/bin/python3",
+          "-Bu",
+          "/opt/cell/run.py",
+          "detector"
+        ],
+        "processDefaults": "image",
+        "ipc": "service:camera",
+        "dependsOn": {
+          "camera": {
+            "condition": "service_started"
+          }
+        }
+      },
+      "motion": {
+        "image": "ghcr.io/admrlos/workload-shm-edgewire:latest",
+        "user": "10001:10001",
+        "restart": "always",
+        "args": [
+          "/usr/local/bin/python3",
+          "-Bu",
+          "/opt/cell/run.py",
+          "motion"
+        ],
+        "processDefaults": "image",
+        "ipc": "service:camera",
+        "dependsOn": {
+          "camera": {
+            "condition": "service_started"
+          }
+        }
+      },
+      "console": {
+        "image": "ghcr.io/admrlos/workload-shm-edgewire:latest",
+        "user": "10001:10001",
+        "restart": "always",
+        "args": [
+          "/usr/local/bin/python3",
+          "-Bu",
+          "/opt/cell/run.py",
+          "console"
+        ],
+        "processDefaults": "image",
+        "ipc": "service:camera",
+        "dependsOn": {
+          "camera": {
+            "condition": "service_started"
+          }
+        }
+      }
+    },
+    "edgewire": {
+      "services": [
+        {
+          "name": "cell",
+          "service": "console",
+          "protocol": "tcp",
+          "port": 8080
+        }
+      ]
+    }
+  }
+}

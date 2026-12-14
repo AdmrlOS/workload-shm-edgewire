@@ -1,0 +1,74 @@
+name: Test and publish Vision Cell
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/admrlos/workload-shm-edgewire
+  COMPOSE_FILE: compose.yaml:compose.local.yaml
+
+jobs:
+  test:
+    name: Four containers on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and test the native image
+        run: |
+          docker build --build-arg "IMAGE_REVISION=$GITHUB_SHA" -t "$IMAGE:latest" .
+          docker run --rm -v "$GITHUB_WORKSPACE:/src:ro" -w /src "$IMAGE:latest" \
+            python3 -B -m unittest discover -s tests -v
+      - name: Verify IPC, frame integrity and pick-and-place
+        run: |
+          docker compose up --detach --pull never
+          python3 -B scripts/verify.py http://127.0.0.1:18080
+      - name: Print service logs on failure
+        if: failure()
+        run: docker compose logs --tail 40
+      - name: Stop test containers
+        if: always()
+        run: docker compose down
+
+  publish:
+    needs: test
+    if: github.repository == 'AdmrlOS/workload-shm-edgewire' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: vision-cell-ghcr
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Sign in to GitHub Container Registry
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Publish ARM64 and AMD64 as a single image
+        run: |
+          docker buildx create --driver docker-container --use
+          # Only COPY and metadata instructions run over the pinned Python base.
+          docker buildx build --platform linux/arm64,linux/amd64 \
+            --build-arg "IMAGE_REVISION=$GITHUB_SHA" \
+            --tag "$IMAGE:sha-$GITHUB_SHA" --tag "$IMAGE:latest" \
+            --metadata-file "$RUNNER_TEMP/image.json" --push .
+          digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/image.json")
+          docker buildx imagetools inspect "$IMAGE@$digest"
+          printf 'Published `%s@%s`\n' "$IMAGE" "$digest" >> "$GITHUB_STEP_SUMMARY"

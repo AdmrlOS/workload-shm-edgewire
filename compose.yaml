@@ -1,0 +1,42 @@
+name: "vision-cell-shared-memory"
+x-admrl:
+  version: 1
+  edgewire:
+    services: [{"name": "cell", "service": "console", "protocol": "tcp", "port": 8080}]
+  options:
+    isolateDevices: true
+services:
+  camera:
+    image: "ghcr.io/admrlos/workload-shm-edgewire:latest"
+    user: "10001:10001"
+    restart: "always"
+    command: ["/usr/local/bin/python3", "-Bu", "/opt/cell/run.py", "camera"]
+    ipc: "shareable"
+    shm_size: "64m"
+  detector:
+    image: "ghcr.io/admrlos/workload-shm-edgewire:latest"
+    user: "10001:10001"
+    restart: "always"
+    command: ["/usr/local/bin/python3", "-Bu", "/opt/cell/run.py", "detector"]
+    ipc: "service:camera"
+    depends_on:
+      camera:
+        condition: "service_started"
+  motion:
+    image: "ghcr.io/admrlos/workload-shm-edgewire:latest"
+    user: "10001:10001"
+    restart: "always"
+    command: ["/usr/local/bin/python3", "-Bu", "/opt/cell/run.py", "motion"]
+    ipc: "service:camera"
+    depends_on:
+      camera:
+        condition: "service_started"
+  console:
+    image: "ghcr.io/admrlos/workload-shm-edgewire:latest"
+    user: "10001:10001"
+    restart: "always"
+    command: ["/usr/local/bin/python3", "-Bu", "/opt/cell/run.py", "console"]
+    ipc: "service:camera"
+    depends_on:
+      camera:
+        condition: "service_started"
