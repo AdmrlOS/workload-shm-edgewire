@@ -1,0 +1,149 @@
+{
+  "name": "Vision Cell - GPU Handoff",
+  "tags": [
+    "vision",
+    "simulation",
+    "edgewire",
+    "shared-memory",
+    "gpu"
+  ],
+  "description": "The vision cell plus two services that hand GPU and dma-buf memory over by file descriptor and benchmark it against copying.",
+  "spec": {
+    "version": 2,
+    "desiredState": "RUNNING",
+    "network": {
+      "mode": "bridge"
+    },
+    "options": {
+      "isolateDevices": false
+    },
+    "services": {
+      "camera": {
+        "image": "ghcr.io/admrlos/workload-shm-edgewire:latest",
+        "user": "10001:10001",
+        "restart": "always",
+        "args": [
+          "/usr/local/bin/python3",
+          "-Bu",
+          "/opt/cell/run.py",
+          "camera"
+        ],
+        "processDefaults": "image",
+        "ipc": "shareable",
+        "shmSize": "128Mi"
+      },
+      "detector": {
+        "image": "ghcr.io/admrlos/workload-shm-edgewire:latest",
+        "user": "10001:10001",
+        "restart": "always",
+        "args": [
+          "/usr/local/bin/python3",
+          "-Bu",
+          "/opt/cell/run.py",
+          "detector"
+        ],
+        "processDefaults": "image",
+        "ipc": "service:camera",
+        "dependsOn": {
+          "camera": {
+            "condition": "service_started"
+          }
+        }
+      },
+      "motion": {
+        "image": "ghcr.io/admrlos/workload-shm-edgewire:latest",
+        "user": "10001:10001",
+        "restart": "always",
+        "args": [
+          "/usr/local/bin/python3",
+          "-Bu",
+          "/opt/cell/run.py",
+          "motion"
+        ],
+        "processDefaults": "image",
+        "ipc": "service:camera",
+        "dependsOn": {
+          "camera": {
+            "condition": "service_started"
+          }
+        }
+      },
+      "console": {
+        "image": "ghcr.io/admrlos/workload-shm-edgewire:latest",
+        "user": "10001:10001",
+        "restart": "always",
+        "args": [
+          "/usr/local/bin/python3",
+          "-Bu",
+          "/opt/cell/run.py",
+          "console"
+        ],
+        "processDefaults": "image",
+        "ipc": "service:camera",
+        "dependsOn": {
+          "camera": {
+            "condition": "service_started"
+          }
+        }
+      },
+      "gpu-consumer": {
+        "image": "ghcr.io/admrlos/workload-shm-edgewire:latest",
+        "user": "10001:10001",
+        "restart": "always",
+        "args": [
+          "/opt/cell/bin/gpushare",
+          "consumer",
+          "/dev/shm/gpushare.sock"
+        ],
+        "processDefaults": "image",
+        "ipc": "service:camera",
+        "groupAdd": [
+          "28"
+        ],
+        "dependsOn": {
+          "camera": {
+            "condition": "service_started"
+          }
+        }
+      },
+      "gpu-producer": {
+        "image": "ghcr.io/admrlos/workload-shm-edgewire:latest",
+        "user": "10001:10001",
+        "restart": "always",
+        "args": [
+          "/opt/cell/bin/gpushare",
+          "producer",
+          "/dev/shm/gpushare.sock",
+          "1000"
+        ],
+        "processDefaults": "image",
+        "ipc": "service:camera",
+        "groupAdd": [
+          "28"
+        ],
+        "environment": {
+          "GPUSHARE_OUT": "/dev/shm/gpushare.jsonl",
+          "GPUSHARE_STAY": "1"
+        },
+        "dependsOn": {
+          "camera": {
+            "condition": "service_started"
+          },
+          "gpu-consumer": {
+            "condition": "service_started"
+          }
+        }
+      }
+    },
+    "edgewire": {
+      "services": [
+        {
+          "name": "cell",
+          "service": "console",
+          "protocol": "tcp",
+          "port": 8080
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{"role":"producer","test":"env","producer_ns":"ipc=ipc:[4026533681] pid=pid:[4026533776] net=net:[4026533777] mnt=mnt:[4026533863] uid=10001","consumer_ns":"ipc=ipc:[4026533681] pid=pid:[4026533684] net=net:[4026533686] mnt=mnt:[4026533773] uid=10001","cuda":1,"cuda_why":"","consumer_cuda":1,"driver":13020,"gpu":"Orin","integrated":1,"vmm_supported":1,"posix_fd_handle_supported":1,"dma_heaps":"linux,cma,system"}
+{"role":"producer","test":"memfd","ok":true,"heap":"memfd","bytes":33177600,"consumer_verified":1,"same_physical_memory":1,"roundtrip_us":3243.7,"status":0,"why":""}
+{"role":"producer","test":"dmaheap","ok":false,"heap":"/dev/dma_heap/linux,cma","why":"alloc: Permission denied"}
+{"role":"producer","test":"cuda_fd","ok":true,"bytes":33554432,"consumer_verified":1,"same_device_memory":1,"consumer_import_map_us":1151.4,"roundtrip_us":10876.6,"status":0,"why":""}
+{"role":"producer","test":"cuda_ipc_legacy","ok":false,"why":"producer: CUDA_ERROR_NOT_SUPPORTED"}
+{"role":"producer","bench":"cuda_zero_copy_pool","frame":"1080p_nv12","bytes":3110400,"iters":1000,"handoff_p50_us":51.7,"handoff_p99_us":373.9,"handoff_mean_us":73.7,"producer_cpu_us_per_frame":27.4,"bytes_copied_per_frame":0}
+{"role":"producer","bench":"cuda_import_every_frame","frame":"1080p_nv12","bytes":3110400,"iters":200,"handoff_p50_us":360.7,"handoff_p99_us":486.1,"handoff_mean_us":361.3}
+{"role":"producer","bench":"memfd_zero_copy_pool","frame":"1080p_nv12","bytes":3110400,"iters":1000,"handoff_p50_us":12.2,"handoff_p99_us":13.0,"handoff_mean_us":12.2,"producer_cpu_us_per_frame":6.1,"bytes_copied_per_frame":0}
+{"role":"producer","bench":"dmabuf_zero_copy_pool","frame":"1080p_nv12","ok":false,"why":"alloc or map failed"}
+{"role":"producer","bench":"gpu_copy_via_shm","frame":"1080p_nv12","bytes":3110400,"iters":1000,"handoff_p50_us":329.3,"handoff_p99_us":406.4,"handoff_mean_us":333.2,"producer_cpu_us_per_frame":27.8,"consumer_cpu_us_per_frame":24.5,"bytes_copied_per_frame":6220800,"effective_GBps":18.67}
+{"role":"producer","bench":"cpu_copy_via_shm","frame":"1080p_nv12","bytes":3110400,"iters":1000,"handoff_p50_us":728.5,"handoff_p99_us":870.2,"handoff_mean_us":739.7,"producer_cpu_us_per_frame":425.7,"consumer_cpu_us_per_frame":294.2,"bytes_copied_per_frame":6220800,"effective_GBps":8.41}
+{"role":"producer","bench":"cuda_zero_copy_pool","frame":"1080p_rgba","bytes":8294400,"iters":1000,"handoff_p50_us":50.1,"handoff_p99_us":87.2,"handoff_mean_us":52.5,"producer_cpu_us_per_frame":28.2,"bytes_copied_per_frame":0}
+{"role":"producer","bench":"cuda_import_every_frame","frame":"1080p_rgba","bytes":8294400,"iters":200,"handoff_p50_us":611.2,"handoff_p99_us":738.5,"handoff_mean_us":612.2}
+{"role":"producer","bench":"memfd_zero_copy_pool","frame":"1080p_rgba","bytes":8294400,"iters":1000,"handoff_p50_us":12.1,"handoff_p99_us":14.8,"handoff_mean_us":12.2,"producer_cpu_us_per_frame":6.1,"bytes_copied_per_frame":0}
+{"role":"producer","bench":"dmabuf_zero_copy_pool","frame":"1080p_rgba","ok":false,"why":"alloc or map failed"}
+{"role":"producer","bench":"gpu_copy_via_shm","frame":"1080p_rgba","bytes":8294400,"iters":1000,"handoff_p50_us":734.3,"handoff_p99_us":929.6,"handoff_mean_us":735.6,"producer_cpu_us_per_frame":27.8,"consumer_cpu_us_per_frame":24.0,"bytes_copied_per_frame":16588800,"effective_GBps":22.55}
+{"role":"producer","bench":"cpu_copy_via_shm","frame":"1080p_rgba","bytes":8294400,"iters":1000,"handoff_p50_us":2297.7,"handoff_p99_us":2368.6,"handoff_mean_us":2194.3,"producer_cpu_us_per_frame":1155.8,"consumer_cpu_us_per_frame":1018.5,"bytes_copied_per_frame":16588800,"effective_GBps":7.56}
+{"role":"producer","bench":"cuda_zero_copy_pool","frame":"4k_rgba","bytes":33177600,"iters":1000,"handoff_p50_us":48.0,"handoff_p99_us":61.6,"handoff_mean_us":48.9,"producer_cpu_us_per_frame":29.6,"bytes_copied_per_frame":0}
+{"role":"producer","bench":"cuda_import_every_frame","frame":"4k_rgba","bytes":33177600,"iters":200,"handoff_p50_us":1687.3,"handoff_p99_us":1872.4,"handoff_mean_us":1694.9}
+{"role":"producer","bench":"memfd_zero_copy_pool","frame":"4k_rgba","bytes":33177600,"iters":1000,"handoff_p50_us":12.1,"handoff_p99_us":12.7,"handoff_mean_us":12.1,"producer_cpu_us_per_frame":6.0,"bytes_copied_per_frame":0}
+{"role":"producer","bench":"dmabuf_zero_copy_pool","frame":"4k_rgba","ok":false,"why":"alloc or map failed"}
+{"role":"producer","bench":"gpu_copy_via_shm","frame":"4k_rgba","bytes":33177600,"iters":1000,"handoff_p50_us":2414.1,"handoff_p99_us":2794.1,"handoff_mean_us":2499.7,"producer_cpu_us_per_frame":33.3,"consumer_cpu_us_per_frame":26.9,"bytes_copied_per_frame":66355200,"effective_GBps":26.54}
+{"role":"producer","bench":"cpu_copy_via_shm","frame":"4k_rgba","bytes":33177600,"iters":1000,"handoff_p50_us":9581.1,"handoff_p99_us":10102.4,"handoff_mean_us":8892.3,"producer_cpu_us_per_frame":4478.0,"consumer_cpu_us_per_frame":4350.7,"bytes_copied_per_frame":66355200,"effective_GBps":7.46}
+{"role":"producer","event":"done"}
+{"role":"consumer","event":"listening","path":"/dev/shm/gpushare.sock","pid":1,"ns_ipc":"ipc:[4026533681]","ns_pid":"pid:[4026533684]","cuda":1,"cuda_why":""}
+{"role":"consumer","event":"session_done"}

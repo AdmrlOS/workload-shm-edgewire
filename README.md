@@ -87,7 +87,7 @@ A matching existing name targets an update. Select a test fleet, pin the new ver
 Use a signed-in Admiral CLI with workload exec permission, remote access enabled on the fleet, and Python 3.13+ on the workstation. Set `DEVICE` to the device name or ID. This client also works on agents that return `service_not_configured` for named multi-service forwarding.
 
 ```sh
-python3 -B scripts/operator.py "$DEVICE" --open
+python3 -B scripts/operate.py "$DEVICE" --open
 ```
 
 This serves the matching local frontend on [127.0.0.1:18080](http://127.0.0.1:18080). One authenticated `admrl exec --service console` session requests state, samples and controls from the deployed console's own HTTP API. The operator only accepts loopback connections. The idle session closes after about 90 seconds and reconnects on demand while the CLI login is valid. Keep the terminal open, and use Ctrl-C to finish. Use one operator at a time. Remote actions affect only the simulation.
@@ -161,6 +161,40 @@ For an existing vision stack, keep each service's own OCI image, entrypoint and 
 
 For a staged integration, substitute captured frames in `vision.draw`, then replace `vision.detect` with the real model. Keep motion simulated while checking stale samples, out-of-order IDs and contact failures. The synthetic marker uses a known orthographic calibration. Recalibrate before interpreting coordinates from another camera. The simulation and demo HTTP controls are unsuitable for physical actuation.
 
+## GPU handoff
+
+The camera ring above copies nothing between services, but it lives in CPU memory. A GPU pipeline wants the producer's GPU buffer itself in the consumer, without a round trip through `/dev/shm`. [compose.gpu.yaml](compose.gpu.yaml) ([configuration.gpu.json](configuration.gpu.json)) adds two services to the camera's IPC group that do exactly that and measure it.
+
+- **gpu-producer** allocates a pool of four buffers once and sends each buffer's file descriptor to the consumer over a Unix socket in the shared `/dev/shm` (`SCM_RIGHTS`). Every frame after that moves only a small descriptor: slot index and sequence number.
+- **gpu-consumer** imports each descriptor once, verifies the bytes, and writes a marker the producer must then read back from its own mapping, which shows that both services address the same physical memory.
+- Buffer kinds: CUDA virtual-memory allocations exported as POSIX file descriptors (`cuMemCreate`, `cuMemExportToShareableHandle`, `cuMemImportFromShareableHandle`), dma-heap buffers (what V4L2 cameras, encoders and EGL import), and memfd (any Linux). The same frames are also copied through `/dev/shm` as the baseline.
+
+The probe is [gpu/gpushare.c](gpu/gpushare.c), one C file built into the image. It loads `libcuda` at run time from the driver Admiral injects, so the image carries no CUDA toolkit. Results appear in the console under **GPU handoff**, at `/api/gpu`, and through `python3 -B scripts/verify.py --gpu URL`.
+
+### Measured on a Jetson Orin Nano
+
+Admiral OS staging, L4T R39.2.1, CUDA driver 13.2, two set services in separate PID and mount namespaces sharing one IPC namespace, both running as UID 10001. Handoff latency per frame, p50 / p99 in microseconds, with producer CPU per frame in brackets. 1000 frames per row, 200 for import-every-frame. Raw results: [gpu/results](gpu/results).
+
+| Path | 1080p_nv12 | 1080p_rgba | 4k_rgba | Bytes copied (4K) |
+|---|---|---|---|---|
+| CUDA fd, pooled (zero copy) | 51.7 / 373.9 [27.4] | 50.1 / 87.2 [28.2] | 48.0 / 61.6 [29.6] | 0 |
+| dma-buf, pooled (zero copy) | 12.3 / 20.3 [6.2] | 12.2 / 14.0 [6.3] | 12.3 / 13.0 [6.2] | 0 |
+| memfd, pooled (zero copy) | 12.2 / 13.0 [6.1] | 12.1 / 14.8 [6.1] | 12.1 / 12.7 [6.0] | 0 |
+| CUDA fd, import every frame | 360.7 / 486.1 | 611.2 / 738.5 | 1687.3 / 1872.4 | fd per frame |
+| GPU -> /dev/shm -> GPU copy | 329.3 / 406.4 [27.8] | 734.3 / 929.6 [27.8] | 2414.1 / 2794.1 [33.3] | 66,355,200 |
+| CPU memcpy via /dev/shm | 728.5 / 870.2 [425.7] | 2297.7 / 2368.6 [1155.8] | 9581.1 / 10102.4 [4478.0] | 66,355,200 |
+
+- Pooled zero-copy handoff costs the same at every frame size: about 12 µs for memfd and dma-buf, and about 48 µs for CUDA, where each frame also includes a GPU memset in the producer and a 4-byte device read in the consumer. At 4K RGBA that is about 50 times faster than copying GPU memory through `/dev/shm` and 200 times faster than a CPU copy, and it moves no frame bytes.
+- Import the descriptor once and reuse the buffer. Importing and mapping a CUDA allocation costs 0.36 to 1.7 ms, so importing per frame forfeits most of the gain.
+- The legacy CUDA IPC handle (`cuIpcGetMemHandle`) returns `CUDA_ERROR_NOT_SUPPORTED` on Orin. Use the file-descriptor path above.
+- The times measure the handoff only, not the work a model does on the frame.
+
+### Requirements on Admiral
+
+- The GPU services add the host `video` group by number, `group_add: ["28"]`, because it owns `/dev/nvgpu` and `/dev/nvmap`. A group name would resolve against the image's `/etc/group`. Check `ls -ln /dev/nvmap` on other boards.
+- Admiral OS for Jetson makes `/dev/dma_heap/*` readable only by root, so dma-heap allocation needs a root service today. The non-root run reports `Permission denied` and skips those rows. The dma-buf row above comes from a root run of the same configuration.
+- `isolateDevices` currently also withholds the NVIDIA driver that Admiral injects, so the GPU variant keeps the host `/dev`. The four-service cell keeps `isolateDevices: true`.
+
 ## Build and publish
 
 The [GitHub Actions workflow](.github/workflows/image.yml) runs unit tests and exercises all four containers on native ARM64 and AMD64 Linux runners. A successful push to `main` or manual run on `main` publishes the multi-platform image to GHCR under `latest` and `sha-<full-commit>`. Pull requests only run tests.
@@ -177,6 +211,8 @@ To pin an image digest or edit the service topology, update [scripts/configurati
 ```sh
 python3 scripts/configuration.py > configuration.json
 python3 scripts/configuration.py --compose > compose.yaml
+python3 scripts/configuration.py --gpu > configuration.gpu.json
+python3 scripts/configuration.py --gpu --compose > compose.gpu.yaml
 ```
 
 The source is licensed under Apache-2.0. See [NOTICE](NOTICE), [LICENSE](LICENSE) and the font licences in [licenses](licenses/).

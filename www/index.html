@@ -67,6 +67,12 @@
       <p id="stats"></p><p>Only the console accepts remote traffic. The camera generates pixels on the device. The detector finds the bright marker in those pixels and the motion service uses its coordinates. Browser previews are sampled and PNG-encoded.</p>
     </section>
   </section>
+  <section id="gpu" aria-labelledby="gpuhead" hidden>
+    <div class="subtitle"><h2 id="gpuhead">GPU handoff</h2><span id="gpustatus" class="status">Running</span><div class="spacer"></div><span id="gpuname" class="mono"></span></div>
+    <div class="checks" id="gputests"></div>
+    <div class="table"><table><thead><tr><th>Path</th><th>Frame</th><th>Handoff p50</th><th>p99</th><th>Bytes copied</th><th>Producer CPU</th></tr></thead><tbody id="gpubench"></tbody></table></div>
+    <p>Two more services in the camera's IPC group. The producer allocates buffers once and passes their file descriptors over a Unix socket in the shared <span class="mono">/dev/shm</span>. Each frame then moves only a small descriptor. The copy rows move the same frames through <span class="mono">/dev/shm</span> for comparison. Times cover the handoff, not the work a model does on the frame.</p>
+  </section>
   <footer><span>Simulated camera and robot</span><span>EdgeWire &nbsp; / &nbsp; cell &nbsp; / &nbsp; TCP 8080</span></footer>
 </main>
 </body></html>

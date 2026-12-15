@@ -16,6 +16,9 @@ clock = time.monotonic
 FILES = {'.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html',
          '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webp': 'image/webp'}
 ACTIONS = ('new', 'pick', 'home', 'jog', 'hold', 'reset', 'stop', 'resume', 'pause')
+# Written by the gpu-producer service in the shared /dev/shm (compose.gpu.yaml).
+GPU_RESULTS = Path(os.getenv('GPUSHARE_OUT', '/dev/shm/gpushare.jsonl'))
+GPU_LIMIT = 256 << 10
 
 
 class Console:
@@ -92,6 +95,32 @@ class Console:
             return dict(id=command['id'])
 
 
+def gpu_results(path=GPU_RESULTS):
+    """The GPU handoff probe's JSON lines, or None when that stage is not deployed."""
+    try:
+        with open(path, 'rb') as f:
+            raw = f.read(GPU_LIMIT)
+    except OSError:
+        return None
+    tests, benches, env, done = [], [], None, False
+    for line in raw.splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue  # a line still being written
+        if not isinstance(row, dict):
+            continue
+        if row.get('event') == 'done':
+            done = True
+        elif row.get('test') == 'env':
+            env = row
+        elif 'test' in row:
+            tests.append(row)
+        elif 'bench' in row:
+            benches.append(row)
+    return dict(env=env, tests=tests, benches=benches, done=done)
+
+
 def assets():
     root = Path(__file__).parent
     if (root / 'www.json').exists():
@@ -130,6 +159,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(app.status())
         if path == '/api/sample':
             return self.respond(app.latest, 200 if app.latest else 503)
+        if path == '/api/gpu':
+            gpu = gpu_results()
+            return self.respond(gpu if gpu else {'error': 'GPU stage not deployed'}, 200 if gpu else 404)
         if path == '/healthz':
             ok = app.status()['healthy']
             return self.respond({'healthy': ok}, 200 if ok else 503)

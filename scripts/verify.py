@@ -3,6 +3,8 @@
 
 Run with python3 scripts/verify.py http://127.0.0.1:18080 over an EdgeWire
 forward. --local skips the Linux namespace requirements for a process-only run.
+--gpu also checks the GPU handoff stage of compose.gpu.yaml: fd passing must
+work, and the CUDA fd path must pass wherever CUDA is present.
 The detector pauses for three seconds. The run ends with a scene reset.
 """
 
@@ -169,6 +171,25 @@ def pick(cell, home):
                 phase=motion['phase'])
 
 
+def gpu(cell):
+    report = cell.wait('the GPU handoff probe to finish', lambda g: g['done'], 180, endpoint='gpu')
+    env = report['env'] or {}
+    tests = {t['test']: t for t in report['tests']}
+    check(tests.get('memfd', {}).get('ok'), 'File descriptors did not cross the service boundary')
+    required = ['memfd_zero_copy_pool', 'cpu_copy_via_shm']
+    if env.get('cuda'):
+        check(tests.get('cuda_fd', {}).get('ok'), 'CUDA fd handoff failed: ' + tests.get('cuda_fd', {}).get('why', ''))
+        required += ['cuda_zero_copy_pool', 'gpu_copy_via_shm']
+    for row in report['benches']:
+        check(row.get('ok', True) or row['bench'] not in required, f"{row['bench']} {row['frame']} failed")
+    for name in required:
+        check(any(r['bench'] == name for r in report['benches']), name + ' did not run')
+    return dict(gpu=env.get('gpu') or None, driver=env.get('driver'), cuda=bool(env.get('cuda')),
+                cuda_why=env.get('cuda_why') or None, dma_heaps=env.get('dma_heaps') or None,
+                tests={k: dict(ok=v['ok'], why=v.get('why') or None) for k, v in tests.items()},
+                handoff_p50_us={f"{r['bench']}/{r['frame']}": r.get('handoff_p50_us') for r in report['benches']})
+
+
 def verify(cell, local):
     first = cell.wait('healthy loop and rates', lambda s: s['healthy'] and not s['paused']
                       and s['camera']['fps'] and s['detector']['fps'] and s['motion']['hz'], 35)
@@ -206,9 +227,12 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('url', nargs='?', default='http://127.0.0.1:18080')
     parser.add_argument('--local', action='store_true', help='Allow process-only simulation')
+    parser.add_argument('--gpu', action='store_true', help='Also check the GPU handoff stage')
     args = parser.parse_args()
     try:
         report = verify(Cell(args.url), args.local)
+        if args.gpu:
+            report['gpu'] = gpu(Cell(args.url))
     except (RuntimeError, OSError, http.client.HTTPException, ValueError, KeyError,
             TypeError, struct.error, zlib.error) as error:
         message = str(error) if isinstance(error, RuntimeError) else type(error).__name__

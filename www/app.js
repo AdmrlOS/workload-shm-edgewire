@@ -105,6 +105,31 @@ async function poll(endpoint, period, handler){
     await sleep(document.hidden?900:Math.max(10,period-performance.now()+start));
   }
 }
+const gpuNames={memfd:'memfd',dmaheap:'dma-heap',cuda_fd:'CUDA fd',cuda_ipc_legacy:'CUDA IPC (legacy)'};
+const benchNames={cuda_zero_copy_pool:'CUDA fd, pooled',cuda_import_every_frame:'CUDA fd, import per frame',
+  dmabuf_zero_copy_pool:'dma-buf, pooled',memfd_zero_copy_pool:'memfd, pooled',
+  gpu_copy_via_shm:'GPU copy via /dev/shm',cpu_copy_via_shm:'CPU copy via /dev/shm'};
+function cell(text){const td=document.createElement('td');td.textContent=text;return td;}
+function renderGpu(g){
+  $('gpu').hidden=false;
+  status('gpustatus',g.done,g.done?'Complete':'Running');
+  show('gpuname',g.env?.gpu?g.env.gpu+' · CUDA driver '+g.env.driver:g.env?'No CUDA on this host':'');
+  $('gpuname').title=g.env?.cuda_why||'';
+  const tests=$('gputests');tests.replaceChildren();
+  for(const t of g.tests){
+    const span=document.createElement('span');span.textContent=(gpuNames[t.test]||t.test)+' ';
+    const b=document.createElement('b');b.textContent=t.ok?'OK':'No';b.title=t.why||'';span.append(b);tests.append(span);
+  }
+  const body=$('gpubench');body.replaceChildren();
+  for(const r of g.benches){
+    const tr=document.createElement('tr');
+    tr.append(cell(benchNames[r.bench]||r.bench),cell(r.frame),
+      cell(r.ok===false?'failed':fmt(r.handoff_p50_us,1)+' µs'),cell(r.ok===false?'':fmt(r.handoff_p99_us,1)+' µs'),
+      cell(r.bytes_copied_per_frame===undefined?'':num(r.bytes_copied_per_frame)),
+      cell(Number.isFinite(r.producer_cpu_us_per_frame)?fmt(r.producer_cpu_us_per_frame,1)+' µs':''));
+    body.append(tr);
+  }
+}
 async function send(action, options={}){
   try{
     const res=await fetch('api/control',{method:'POST',headers:{'Content-Type':'application/json','X-Cell':'1'},
@@ -169,3 +194,9 @@ window.addEventListener('keydown',e=>{if(e.key==='Escape'){manual(false);if(onli
 controlState();
 poll('state',65,render);
 poll('sample',210,drawSample);
+// GPU stage (compose.gpu.yaml only): fast while the probe runs, then rarely.
+(async()=>{for(let wait=2000;;await sleep(document.hidden?15000:wait)){
+  try{const res=await fetch('api/gpu',{signal:AbortSignal.timeout(3000)});
+    if(res.ok){const g=await res.json();renderGpu(g);wait=g.done?15000:1500;}else wait=10000;}
+  catch{wait=5000;}
+}})();

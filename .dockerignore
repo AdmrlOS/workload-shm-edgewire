@@ -7,6 +7,7 @@
 !model.py
 !motion.py
 !physics.py
+!gpu/gpushare.c
 !www/
 !www/**
 !licenses/

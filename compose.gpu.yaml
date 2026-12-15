@@ -1,0 +1,67 @@
+name: "vision-cell-gpu-handoff"
+x-admrl:
+  version: 1
+  edgewire:
+    services: [{"name": "cell", "service": "console", "protocol": "tcp", "port": 8080}]
+  options:
+    isolateDevices: false
+services:
+  camera:
+    image: "ghcr.io/admrlos/workload-shm-edgewire:latest"
+    user: "10001:10001"
+    restart: "always"
+    command: ["/usr/local/bin/python3", "-Bu", "/opt/cell/run.py", "camera"]
+    ipc: "shareable"
+    shm_size: "128m"
+  detector:
+    image: "ghcr.io/admrlos/workload-shm-edgewire:latest"
+    user: "10001:10001"
+    restart: "always"
+    command: ["/usr/local/bin/python3", "-Bu", "/opt/cell/run.py", "detector"]
+    ipc: "service:camera"
+    depends_on:
+      camera:
+        condition: "service_started"
+  motion:
+    image: "ghcr.io/admrlos/workload-shm-edgewire:latest"
+    user: "10001:10001"
+    restart: "always"
+    command: ["/usr/local/bin/python3", "-Bu", "/opt/cell/run.py", "motion"]
+    ipc: "service:camera"
+    depends_on:
+      camera:
+        condition: "service_started"
+  console:
+    image: "ghcr.io/admrlos/workload-shm-edgewire:latest"
+    user: "10001:10001"
+    restart: "always"
+    command: ["/usr/local/bin/python3", "-Bu", "/opt/cell/run.py", "console"]
+    ipc: "service:camera"
+    depends_on:
+      camera:
+        condition: "service_started"
+  gpu-consumer:
+    image: "ghcr.io/admrlos/workload-shm-edgewire:latest"
+    user: "10001:10001"
+    restart: "always"
+    command: ["/opt/cell/bin/gpushare", "consumer", "/dev/shm/gpushare.sock"]
+    ipc: "service:camera"
+    group_add: ["28"]
+    depends_on:
+      camera:
+        condition: "service_started"
+  gpu-producer:
+    image: "ghcr.io/admrlos/workload-shm-edgewire:latest"
+    user: "10001:10001"
+    restart: "always"
+    command: ["/opt/cell/bin/gpushare", "producer", "/dev/shm/gpushare.sock", "1000"]
+    ipc: "service:camera"
+    group_add: ["28"]
+    environment:
+      GPUSHARE_OUT: "/dev/shm/gpushare.jsonl"
+      GPUSHARE_STAY: "1"
+    depends_on:
+      camera:
+        condition: "service_started"
+      gpu-consumer:
+        condition: "service_started"
